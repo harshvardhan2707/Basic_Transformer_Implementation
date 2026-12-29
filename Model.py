@@ -6,7 +6,6 @@ from Embedding import InputEmbedding, OutputUnembedding
 from Tokenizer import BytePairEncoding
 from Transformer import CausalDecoderOnlyTransformer
 import pickle
-from Attention import apply_rope
 from tqdm import tqdm
 from Dataloader import TextCorpusDataset, collate_fn
 from torch.utils.data import DataLoader, Dataset
@@ -22,12 +21,11 @@ class Model(nn.Module):
         self.mlp_ratio = mlp_ratio
         self.bias = bias
         self.input_embedding = InputEmbedding(vocab_size = self.vocab_size, output_dim = embedding_size)
-        self.decoder_transformer = CausalDecoderOnlyTransformer(num_layers = num_layers, embedding_size = embedding_size, num_heads = num_heads, mlp_ratio = mlp_ratio, bias = bias)
+        self.decoder_transformer = CausalDecoderOnlyTransformer(num_layers = num_layers, embedding_size = embedding_size, num_heads = num_heads, mlp_ratio = mlp_ratio, bias = bias, add_rope = True)
         self.output_unembedding = OutputUnembedding(self.input_embedding)
     
     def forward(self, input_ids):
         input_ids = self.input_embedding(input_ids)
-        input_ids = apply_rope(input_ids)
         input_ids = self.decoder_transformer(input_ids)
         input_ids = self.output_unembedding(input_ids)
         return input_ids
