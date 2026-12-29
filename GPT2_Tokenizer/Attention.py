@@ -65,7 +65,6 @@ class MaskedSelfAttention(nn.Module):
         mask = torch.ones_like(QKt, dtype = torch.bool).triu(diagonal=1)
         QKt[mask] = float(-1e9)
 
-        breakpoint()
         Softie = torch.softmax(QKt, dim = -1)
         output = Softie @ V
         return output
@@ -98,12 +97,12 @@ class MultiHeadAttention(nn.Module):#I will include batch in this
         V = self.value_proj(v)
         if(self.rope):
             Q = Q.view(batch_size, seq_length, self.num_heads, self.kq_head_dim)
-            K = K.view(batch_size, seq_length, self.num_heads, self.kq_head_dim)
+            K = K.view(batch_size, -1, self.num_heads, self.kq_head_dim)
             Q = self.rope(Q)
             K = self.rope(K)
         Q = Q.view(batch_size, seq_length, self.num_heads, self.kq_head_dim).transpose(2,1) # [B, seq_length, kq_head_dim]---->[B, num_heads, seq_length, kq_head_dim]
-        K = K.view(batch_size, seq_length, self.num_heads, self.kq_head_dim).transpose(2,1) # [B, seq_length, kq_head_dim]---->[B, num_heads, seq_length, kq_head_dim]
-        V = V.view(batch_size, seq_length, self.num_heads, self.v_head_dim).transpose(2,1) # [B, seq_length, v_head_dim]---->[B, num_heads, seq_length, v_head_dim]
+        K = K.view(batch_size, -1, self.num_heads, self.kq_head_dim).transpose(2,1) # [B, seq_length, kq_head_dim]---->[B, num_heads, seq_length, kq_head_dim]
+        V = V.view(batch_size, -1, self.num_heads, self.v_head_dim).transpose(2,1) # [B, seq_length, v_head_dim]---->[B, num_heads, seq_length, v_head_dim]
         attention_scores = (Q @ (K.transpose(-1,-2))) * (1 / self.kq_head_dim**0.5) # [B, num_heads, seq_length, seq_length]
         if masked:
             mask = torch.ones_like(attention_scores, dtype = torch.bool).triu(diagonal=1)

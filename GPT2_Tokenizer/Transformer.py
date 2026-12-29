@@ -42,7 +42,8 @@ class EncoderTransformerLayer(nn.Module): #EncoderLayer, post norm
 class EncoderTransformer(nn.Module):
     def __init__(self, num_layers = 4, embedding_size = 256, num_heads = 8, mlp_ratio = 4, bias = False, add_rope=False):
         super().__init__()
-        self.encoderLayers = nn.Sequential(*[EncoderTransformerLayer(embedding_size = embedding_size, num_heads = num_heads, mlp_ratio = mlp_ratio, bias = bias)]*num_layers)
+        # one new layer per step, [layer]*num_layers would reuse the same weights
+        self.encoderLayers = nn.Sequential(*[EncoderTransformerLayer(embedding_size = embedding_size, num_heads = num_heads, mlp_ratio = mlp_ratio, bias = bias, add_rope = add_rope) for _ in range(num_layers)])
     def forward(self, x):
         for module in self.encoderLayers:
             x = module(x)
@@ -65,10 +66,11 @@ class DecoderTransformerLayer(nn.Module):#OG GPT2 post norm decoder layer- Note 
         self.LayerNorm3 = nn.LayerNorm(embedding_size)
 
     def forward(self, q, k, v): # q is generated from the output sequence, k and v are generated from the source sequence
-        masked_x_attn = self.MaskedAttentionModule(v, v, v, masked = True)
+        x = q
+        masked_x_attn, _ = self.MaskedAttentionModule(x, x, x, masked = True)
         x = masked_x_attn + x
         x = self.LayerNorm1(x)
-        x_attn = self.AttentionModule(x, x, x)
+        x_attn, _ = self.AttentionModule(x, k, v) # cross attention
         x = x_attn + x
         x = self.LayerNorm2(x)
         hidden_x = self.mlp(x)
@@ -100,7 +102,8 @@ class CausalDecoderTransformerLayer(nn.Module): #This is a pre norm implementati
 class CausalDecoderOnlyTransformer(nn.Module):
     def __init__(self, num_layers = 4, embedding_size = 256, num_heads = 8, mlp_ratio = 4, bias = False, add_rope = False):
         super().__init__()
-        self.decoderLayers = nn.Sequential(*[CausalDecoderTransformerLayer(embedding_size = embedding_size, num_heads = num_heads, mlp_ratio = mlp_ratio, bias = bias, add_rope = add_rope)]*num_layers)
+        # one new layer per step, [layer]*num_layers would reuse the same weights
+        self.decoderLayers = nn.Sequential(*[CausalDecoderTransformerLayer(embedding_size = embedding_size, num_heads = num_heads, mlp_ratio = mlp_ratio, bias = bias, add_rope = add_rope) for _ in range(num_layers)])
     def forward(self, x):
         for module in self.decoderLayers:
             x = module(x)
